@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Спортивна ліга — ПР7</title>
+<style>
+  :root { --bg:#f5f6fa; --card:#fff; --text:#1d2330; --muted:#6b7385; --accent:#2f6fed; --line:#e4e7ee; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171f; --card:#1d222d; --text:#e8eaf0; --muted:#9aa3b5; --accent:#6c9cff; --line:#2c3342; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  .wrap { max-width:900px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  button { padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); font:inherit; cursor:pointer; }
+  button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .stat { background:var(--bg); border-radius:8px; padding:10px 12px; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:13px; }
+  td.num, th.num { text-align:right; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Спортивна ліга</h1>
+  <p class="sub">ПР №7 · порівняння версій API</p>
+
+  <div class="card">
+    <div class="btns" id="btns">
+      <button data-mode="slow">slow (N+1)</button>
+      <button data-mode="fast" class="active">fast (GROUP BY)</button>
+      <button data-mode="cached">cached</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="t">–</b><span>час, мс</span></div>
+      <div class="stat"><b id="q">–</b><span>SQL-запитів</span></div>
+      <div class="stat"><b id="m">–</b><span>пам'ять, МБ</span></div>
+      <div class="stat"><b id="n">–</b><span>команд у відповіді</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Турнірна таблиця (топ-10)</h2>
+    <table>
+      <thead><tr><th>#</th><th>Команда</th><th>Місто</th><th class="num">Очки</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+async function loadTeams(mode) {
+  ['t','q','m','n'].forEach(i => $(i).textContent = '…');
+  const res = await fetch(`api.php?resource=teams&mode=${mode}`);
+  const data = await res.json();
+  $('t').textContent = res.headers.get('X-Time-Ms');
+  $('q').textContent = res.headers.get('X-Sql-Queries');
+  $('m').textContent = res.headers.get('X-Peak-Memory-MB');
+  $('n').textContent = data.length;
+}
+
+async function loadStandings() {
+  const res = await fetch('api.php?resource=standings');
+  const data = await res.json();
+  $('rows').innerHTML = data.slice(0, 10).map((t, i) =>
+    `<tr><td>${i + 1}</td><td>${t.name}</td><td>${t.city}</td><td class="num">${t.points}</td></tr>`
+  ).join('');
+}
+
+$('btns').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  document.querySelectorAll('#btns button').forEach(x => x.classList.toggle('active', x === b));
+  loadTeams(b.dataset.mode);
+});
+
+loadTeams('fast');
+loadStandings();
+</script>
+</body>
+</html>

