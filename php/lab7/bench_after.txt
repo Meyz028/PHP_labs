@@ -1,0 +1,20 @@
+== slow (N+1) ==
+Failed requests:        0
+Requests per second:    3.50 [#/sec] (mean)
+Time per request:       285.864 [ms] (mean)
+Time per request:       285.864 [ms] (mean, across all concurrent requests)
+== fast (GROUP BY) ==
+Failed requests:        0
+Requests per second:    833.47 [#/sec] (mean)
+Time per request:       11.998 [ms] (mean)
+Time per request:       1.200 [ms] (mean, across all concurrent requests)
+== cached ==
+Failed requests:        0
+Requests per second:    1039.95 [#/sec] (mean)
+Time per request:       9.616 [ms] (mean)
+Time per request:       0.962 [ms] (mean, across all concurrent requests)
+== fast + city ==
+Failed requests:        0
+Requests per second:    8878.16 [#/sec] (mean)
+Time per request:       1.126 [ms] (mean)
+Time per request:       0.113 [ms] (mean, across all concurrent requests)

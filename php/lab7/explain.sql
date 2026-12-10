@@ -1,10 +1,16 @@
--- Крок 4. Фільтр варіанта 20: WHERE city = ...
 USE sports_league;
 
-EXPLAIN SELECT * FROM teams WHERE city = 'Місто 7';
--- ДО: type=ALL, key=NULL, rows≈5000 (повне сканування)
+-- slow: запит із циклу N+1
+EXPLAIN SELECT AVG(points) FROM teams WHERE city = 'Місто 7';
 
-CREATE INDEX idx_teams_city ON teams (city);
+-- fast: агрегація (GROUP BY city)
+EXPLAIN SELECT city, ROUND(AVG(points), 2) FROM teams GROUP BY city;
 
-EXPLAIN SELECT * FROM teams WHERE city = 'Місто 7';
--- ПІСЛЯ: type=ref, key=idx_teams_city, rows≈100 (5000 / 50 міст)
+-- фільтр варіанта 20 (?city=...)
+EXPLAIN SELECT id, name, city, points FROM teams WHERE city = 'Місто 7';
+
+-- повний список без WHERE: індекс не допоможе (type=ALL) — тут виграє кеш
+EXPLAIN SELECT id, name, city, points FROM teams;
+
+-- standings
+EXPLAIN SELECT id, name, city, points FROM teams ORDER BY points DESC, name ASC LIMIT 100;

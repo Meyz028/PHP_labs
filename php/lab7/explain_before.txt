@@ -1,0 +1,10 @@
+type   key                    rows   Extra
+ALL    NULL                   5156   Using where
+type   key                    rows   Extra
+ALL    NULL                   5156   Using temporary; Using filesort
+type   key                    rows   Extra
+ALL    NULL                   5156   Using where
+type   key                    rows   Extra
+ALL    NULL                   5156   
+type   key                    rows   Extra
+ALL    NULL                   5156   Using filesort

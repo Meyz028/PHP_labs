@@ -1,0 +1,10 @@
+type   key                    rows   Extra
+ref    idx_teams_city_points  111    Using where; Using index
+type   key                    rows   Extra
+index  idx_teams_city_points  5156   Using index
+type   key                    rows   Extra
+ref    idx_teams_city_points  111    Using index condition
+type   key                    rows   Extra
+ALL    NULL                   5156   
+type   key                    rows   Extra
+ALL    NULL                   5156   Using filesort

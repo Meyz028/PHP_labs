@@ -1,12 +1,27 @@
 <?php
 declare(strict_types=1);
+ini_set('display_errors', '0');          // жодних Warning/Notice у відповіді
 require __DIR__ . '/db.php';
 require __DIR__ . '/cache.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
 $start = microtime(true);
-$pdo   = getPdo();
+
+// ---------- Валідація вхідних параметрів (mode[]=x, resource[]=x → 400) ----------
+$resource = $_GET['resource'] ?? 'teams';
+$mode     = $_GET['mode'] ?? 'fast';     // slow | fast | cached
+$city     = $_GET['city'] ?? null;       // фільтр варіанта 20
+
+if (!is_string($resource) || !is_string($mode)
+    || ($city !== null && !is_string($city))
+    || !in_array($mode, ['slow', 'fast', 'cached'], true)) {
+    http_response_code(400);
+    echo json_encode(['error' => 'bad request'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$pdo = getPdo();
 
 // ---------- БУЛО (Крок 1–3): N+1 ----------
 function listTeamsSlow(PDO $pdo): array
@@ -34,6 +49,24 @@ function listTeamsFast(PDO $pdo): array
     return $teams;
 }
 
+// ---------- Фільтр варіанта 20: WHERE city = ... (тут працює індекс) ----------
+function listTeamsByCity(PDO $pdo, string $city): array
+{
+    $stmt = $pdo->prepare('SELECT id, name, city, points FROM teams WHERE city = :city');
+    $stmt->execute([':city' => $city]);
+    $teams = $stmt->fetchAll();
+
+    $stmt = $pdo->prepare('SELECT ROUND(AVG(points), 2) FROM teams WHERE city = :city');
+    $stmt->execute([':city' => $city]);
+    $avg = (float) $stmt->fetchColumn();
+
+    foreach ($teams as &$team) {
+        $team['city_avg_points'] = $avg;
+    }
+    unset($team);
+    return $teams;
+}
+
 // ---------- Кешований «важкий» запит (Крок 6) ----------
 function standings(PDO $pdo): array
 {
@@ -42,15 +75,13 @@ function standings(PDO $pdo): array
     );
 }
 
-$resource = $_GET['resource'] ?? 'teams';
-$mode     = $_GET['mode'] ?? 'fast';   // slow | fast | cached
-
 try {
     if ($resource === 'teams') {
+        $producer = fn() => $city !== null ? listTeamsByCity($pdo, $city) : listTeamsFast($pdo);
         $data = match ($mode) {
-            'slow'   => listTeamsSlow($pdo),
-            'cached' => cached('teams_list', 60, fn() => listTeamsFast($pdo)),
-            default  => listTeamsFast($pdo),
+            'slow'   => $city !== null ? listTeamsByCity($pdo, $city) : listTeamsSlow($pdo),
+            'cached' => cached('teams_' . ($city ?? 'all'), 60, $producer),
+            'fast'   => $producer(),
         };
     } elseif ($resource === 'standings') {
         $data = standings($pdo);
@@ -64,8 +95,9 @@ try {
         $data = ['error' => 'unknown resource'];
     }
 } catch (Throwable $e) {
+    error_log('[api] ' . $e);                       // деталі — лише в лог
     http_response_code(500);
-    $data = ['error' => $e->getMessage()];
+    $data = ['error' => 'internal error'];          // клієнту — загальне повідомлення
 }
 
 // ---------- Профайлінг (Крок 1, 3) ----------

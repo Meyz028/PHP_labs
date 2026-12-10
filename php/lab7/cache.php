@@ -9,10 +9,17 @@ function cached(string $key, int $ttl, callable $producer): mixed
 {
     $file = cacheFile($key);
     if (is_file($file) && (time() - filemtime($file)) < $ttl) {
-        return json_decode(file_get_contents($file), true);
+        $raw = file_get_contents($file);
+        $val = $raw === false ? null : json_decode($raw, true);
+        if ($val !== null) {
+            return $val;                       // пошкоджений/порожній файл = промах
+        }
     }
     $result = $producer();
-    file_put_contents($file, json_encode($result, JSON_UNESCAPED_UNICODE), LOCK_EX);
+    // атомарний запис: тимчасовий файл + rename, читач ніколи не бачить половини
+    $tmp = $file . '.' . getmypid();
+    file_put_contents($tmp, json_encode($result, JSON_UNESCAPED_UNICODE));
+    rename($tmp, $file);
     return $result;
 }
 
