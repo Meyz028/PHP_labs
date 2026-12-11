@@ -10,12 +10,13 @@
     th { background: #f0f0f0; }
     .msg { padding: .6rem; color: #b00020; }
     form { display: flex; gap: .5rem; margin-top: 1.5rem; flex-wrap: wrap; }
+    .pts { width: 5.5rem; }
   </style>
 </head>
 <body>
   <h1>Турнірна таблиця</h1>
 
-  <input id="search" type="text" placeholder="Пошук за містом...">
+  <input id="search" type="text" maxlength="100" placeholder="Пошук за містом...">
 
   <table>
     <thead>
@@ -23,12 +24,13 @@
     </thead>
     <tbody id="results"></tbody>
   </table>
+  <div id="table-msg" class="msg"></div>
 
   <h2>Додати команду</h2>
   <form id="add-form">
-    <input name="name" placeholder="Назва" required>
-    <input name="city" placeholder="Місто" required>
-    <input name="points" type="number" min="0" value="0" required>
+    <input name="name" maxlength="100" placeholder="Назва" required>
+    <input name="city" maxlength="100" placeholder="Місто" required>
+    <input name="points" type="number" min="0" max="100000" step="1" value="0" required>
     <button type="submit">Додати</button>
   </form>
   <div id="form-msg" class="msg"></div>
