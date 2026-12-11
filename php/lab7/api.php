@@ -14,14 +14,12 @@ $mode     = $_GET['mode'] ?? 'fast';     // slow | fast | cached
 $city     = $_GET['city'] ?? null;       // фільтр варіанта 20
 
 if (!is_string($resource) || !is_string($mode)
-    || ($city !== null && !is_string($city))
+    || ($city !== null && (!is_string($city) || mb_strlen($city) > 100))
     || !in_array($mode, ['slow', 'fast', 'cached'], true)) {
     http_response_code(400);
     echo json_encode(['error' => 'bad request'], JSON_UNESCAPED_UNICODE);
     exit;
 }
-
-$pdo = getPdo();
 
 // ---------- БУЛО (Крок 1–3): N+1 ----------
 function listTeamsSlow(PDO $pdo): array
@@ -67,6 +65,14 @@ function listTeamsByCity(PDO $pdo, string $city): array
     return $teams;
 }
 
+// ---------- Білий список міст: обмежує кількість ключів кешу ----------
+function knownCities(PDO $pdo): array
+{
+    return cached('cities', 60, fn() =>
+        $pdo->query('SELECT DISTINCT city FROM teams')->fetchAll(PDO::FETCH_COLUMN)
+    );
+}
+
 // ---------- Кешований «важкий» запит (Крок 6) ----------
 function standings(PDO $pdo): array
 {
@@ -76,7 +82,12 @@ function standings(PDO $pdo): array
 }
 
 try {
-    if ($resource === 'teams') {
+    $pdo = getPdo();                                  // підключення тепер усередині try
+
+    if ($city !== null && !in_array($city, knownCities($pdo), true)) {
+        http_response_code(404);                      // невідоме місто: ні запиту, ні файлу кешу
+        $data = ['error' => 'unknown city'];
+    } elseif ($resource === 'teams') {
         $producer = fn() => $city !== null ? listTeamsByCity($pdo, $city) : listTeamsFast($pdo);
         $data = match ($mode) {
             'slow'   => $city !== null ? listTeamsByCity($pdo, $city) : listTeamsSlow($pdo),
@@ -86,18 +97,34 @@ try {
     } elseif ($resource === 'standings') {
         $data = standings($pdo);
     } elseif ($resource === 'addPoints' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-        $stmt = $pdo->prepare('UPDATE teams SET points = points + :p WHERE id = :id');
-        $stmt->execute([':p' => (int) ($_POST['points'] ?? 0), ':id' => (int) ($_POST['id'] ?? 0)]);
-        clearCache();                  // явна інвалідація
-        $data = ['ok' => true];
+        $id = $_POST['id'] ?? null;
+        $p  = $_POST['points'] ?? null;
+        if (!is_string($id) || !preg_match('/^\d{1,9}$/', $id) || (int) $id < 1
+            || !is_string($p) || !preg_match('/^-?\d{1,6}$/', $p)) {
+            http_response_code(422);
+            $data = ['error' => 'invalid id or points'];
+        } else {
+            $stmt = $pdo->prepare('UPDATE teams SET points = GREATEST(points + :p, 0) WHERE id = :id');
+            $stmt->execute([':p' => (int) $p, ':id' => (int) $id]);
+
+            $stmt = $pdo->prepare('SELECT 1 FROM teams WHERE id = :id');
+            $stmt->execute([':id' => (int) $id]);
+            if ($stmt->fetchColumn() === false) {
+                http_response_code(404);
+                $data = ['error' => 'team not found'];
+            } else {
+                clearCache();                         // явна інвалідація після зміни даних
+                $data = ['ok' => true];
+            }
+        }
     } else {
         http_response_code(404);
         $data = ['error' => 'unknown resource'];
     }
 } catch (Throwable $e) {
-    error_log('[api] ' . $e);                       // деталі — лише в лог
+    error_log('[api] ' . $e);                         // деталі — лише в лог
     http_response_code(500);
-    $data = ['error' => 'internal error'];          // клієнту — загальне повідомлення
+    $data = ['error' => 'internal error'];            // клієнту — JSON, а не порожнє тіло
 }
 
 // ---------- Профайлінг (Крок 1, 3) ----------
